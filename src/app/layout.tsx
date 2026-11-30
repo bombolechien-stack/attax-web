@@ -10,6 +10,7 @@ import CookieConsent from "@/components/CookieConsent";
 import ScrollToTop from "@/components/ScrollToTop";
 import { LangProvider } from "@/lib/i18n";
 import { reqLang } from "@/lib/seo";
+import { siteLocked } from "@/lib/gate";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -123,6 +124,8 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // « /fr/… » = français dès le serveur (src/middleware.ts) : le HTML servi est dans la bonne langue.
   const lang = await reqLang();
+  // Site fermé : ni bannière, ni menu, ni pied de page (leurs liens dévoileraient les pages du site).
+  const locked = await siteLocked();
   return (
     <html lang={lang} className={`${jakarta.variable} ${interTight.variable} ${instrumentSerif.variable} ${plexMono.variable} ${manrope.variable}`}>
       <body
@@ -141,10 +144,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ScrollProgress />
           <div aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 9, pointerEvents: "none", backgroundImage: "repeating-linear-gradient(90deg, transparent, transparent calc(16.666% - 0.5px), rgba(255,255,255,0.032) calc(16.666% - 0.5px), rgba(255,255,255,0.032) 16.666%)" }} />
           <ScrollToTop />
-          <Banner />
-          <ScrollNav />
+          {!locked && <Banner />}
+          {!locked && <ScrollNav />}
           <main style={{ flex: 1, margin: 0, padding: 0 }}>{children}</main>
-          <Footer />
+          {!locked && <Footer />}
           <CookieConsent />
         </LangProvider>
       </body>

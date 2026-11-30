@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { localMeta, reqLang } from "@/lib/seo";
 import ComingSoonGate from "@/components/ComingSoonGate";
+import { siteLocked } from "@/lib/gate";
 import Hero from "@/components/home/Hero";
 import Opponent6 from "@/components/home/Opponent6";
 import Workout6 from "@/components/home/Workout6";
@@ -24,7 +25,28 @@ const EN_META: Metadata = {
     "Attax turns your real workouts into daily duels: leagues of 8, 7 rounds per match, 12 tactical cards and Fight Night every evening at 9:30 PM. Free on iPhone & Android.",
   alternates: { canonical: "https://attax.app" },
 };
-export const generateMetadata = () => localMeta("/", EN_META);
+// Site fermé (page d'attente) : titre et description MYSTÉRIEUX (rien sur les duels, cartes, rounds ou 21h30).
+const LOCKED_META = {
+  en: { title: "Attax: Sport is now a game", description: "Every workout counts. Every step counts. A rival is waiting. Your watch counts your workouts, Attax turns them into a competition. Coming soon." },
+  fr: { title: "Attax : le sport devient un jeu", description: "Chaque séance compte. Chaque pas compte. Un rival t'attend. Ta montre compte tes séances, Attax en fait une compétition. Bientôt." },
+};
+export async function generateMetadata(): Promise<Metadata> {
+  if (!(await siteLocked())) return localMeta("/", EN_META);
+  const m = await localMeta("/", EN_META), t = LOCKED_META[await reqLang()];
+  return { ...m, title: { absolute: t.title }, description: t.description,
+    openGraph: { ...m.openGraph, title: t.title, description: t.description },
+    twitter: { ...m.twitter, title: t.title, description: t.description } };
+}
+
+// Site fermé : qui est Attax, pour Google (sans rien dévoiler du jeu, sans les liens des stores).
+const lockedSchemaFor = (lang: "en" | "fr") => [
+  { "@context": "https://schema.org", "@type": "Organization", name: "Attax", legalName: "ATTAX SAS", url: "https://attax.app",
+    logo: "https://attax.app/images/android-chrome-512x512.png", sameAs: ["https://instagram.com/playattax", "https://tiktok.com/@playattax"] },
+  { "@context": "https://schema.org", "@type": "WebSite", name: "Attax", url: "https://attax.app", inLanguage: lang },
+  { "@context": "https://schema.org", "@type": "MobileApplication", name: "Attax", operatingSystem: "iOS, Android", applicationCategory: "SportsApplication",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" }, description: LOCKED_META[lang].description, url: "https://attax.app",
+    publisher: { "@type": "Organization", name: "ATTAX SAS" } },
+];
 
 const softwareAppSchema = {
   "@context": "https://schema.org",
@@ -53,9 +75,17 @@ const faqSchemaFor = (lang: "en" | "fr") => ({
 });
 
 export default async function HomePage() {
-  const faqSchema = faqSchemaFor(await reqLang());
+  const lang = await reqLang();
+  // Site fermé : seule la page d'attente part (le contenu du site n'est pas envoyé, même caché).
+  if (await siteLocked()) return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(lockedSchemaFor(lang)) }} />
+      <ComingSoonGate locked lang={lang} />
+    </>
+  );
+  const faqSchema = faqSchemaFor(lang);
   return (
-    <ComingSoonGate>
+    <ComingSoonGate locked={false} lang={lang}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareAppSchema) }}

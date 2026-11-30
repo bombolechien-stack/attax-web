@@ -1,11 +1,32 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import Link from "next/link";
 
 const SECRET_KEY = "attax_preview_unlocked";
 const CLICKS_NEEDED = 5;
 
-function WaitlistForm() {
+// PAGE D'ATTENTE (30/11/2026) : rendue PAR LE SERVEUR (src/lib/gate.ts) pour être lue par Google. Elle reste
+// mystérieuse : les mots clés (sport, jeu, compétition, séances, pas, rival, montre) sans rien dévoiler du concept
+// (ni duels, ni cartes, ni rounds, ni 21h30). Pas de date de lancement publique.
+type Lang = "en" | "fr";
+const COPY = {
+  en: {
+    tagline: "Sport is now a game", soon: ["Coming", "Soon"],
+    lines: ["Every workout counts. Every step counts.", "A rival is waiting. Every night, a verdict.", "Your watch counts your workouts. Attax turns them into a competition."],
+    free: "Free on iPhone & Android.", email: "your@email.com", cta: "Get Early Access", sent: "You're on the list. We'll be in touch.", error: "Something went wrong. Please try again.",
+    legal: ["Privacy Policy", "Consumer Health Data Privacy Policy", "Terms", "Legal Notice"],
+  },
+  fr: {
+    tagline: "Le sport devient un jeu", soon: ["Bientôt"],
+    lines: ["Chaque séance compte. Chaque pas compte.", "Un rival t'attend. Chaque soir, un verdict.", "Ta montre compte tes séances. Attax en fait une compétition."],
+    free: "Gratuit sur iPhone et Android.", email: "ton@email.com", cta: "Rejoindre la liste d'attente", sent: "C'est noté. On te prévient très vite.", error: "Une erreur est survenue. Réessaie.",
+    legal: ["Confidentialité", "Données de santé", "Conditions", "Mentions légales"],
+  },
+} as const;
+
+function WaitlistForm({ lang }: { lang: Lang }) {
+  const c = COPY[lang];
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -32,7 +53,7 @@ function WaitlistForm() {
 
   if (sent) return (
     <p style={{ fontSize: "0.9375rem", color: "rgba(255,255,255,0.5)", fontStyle: "italic", margin: 0, fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif" }}>
-      You're on the list. We'll be in touch.
+      {c.sent}
     </p>
   );
 
@@ -48,7 +69,7 @@ function WaitlistForm() {
         required
         value={email}
         onChange={e => setEmail(e.target.value)}
-        placeholder="your@email.com"
+        placeholder={c.email}
         style={{
           flex: 1,
           minWidth: "180px",
@@ -80,19 +101,22 @@ function WaitlistForm() {
           whiteSpace: "nowrap",
         }}
       >
-        {loading ? "…" : "Get Early Access"}
+        {loading ? "…" : c.cta}
       </button>
       {error && (
         <p style={{ width: "100%", textAlign: "center", fontSize: "0.8125rem", color: "rgba(255,120,120,0.9)", margin: "4px 0 0", fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif" }}>
-          Something went wrong. Please try again.
+          {c.error}
         </p>
       )}
     </form>
   );
 }
 
-export default function ComingSoonGate({ children }: { children: React.ReactNode }) {
-  const [unlocked, setUnlocked] = useState<boolean | null>(null);
+/** `locked` : décidé par le serveur (src/lib/gate.ts). Site fermé → seule la page d'attente est rendue (le contenu du
+ *  site n'est même pas envoyé : `children` est vide). Déverrouillage (5 clics sur le logo) → cookie puis rechargement,
+ *  le serveur renvoie alors le site complet avec son menu et son pied de page. */
+export default function ComingSoonGate({ children, locked, lang = "en" }: { children?: React.ReactNode; locked: boolean; lang?: Lang }) {
+  const c = COPY[lang];
   const clickCount = useRef(0);
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -100,15 +124,16 @@ export default function ComingSoonGate({ children }: { children: React.ReactNode
   const waitlistOnly = () => typeof window !== "undefined" && window.location.hostname.includes("playattax");
 
   useEffect(() => {
-    const isUnlocked = !waitlistOnly() && localStorage.getItem(SECRET_KEY) === "1";
-    setUnlocked(isUnlocked);
-    if (isUnlocked) {
+    if (!locked) return;
+    // Aperçu déjà déverrouillé sur ce navigateur mais cookie perdu : on le repose et on recharge le site complet.
+    if (!waitlistOnly() && localStorage.getItem(SECRET_KEY) === "1") {
       document.cookie = `${SECRET_KEY}=1; path=/; max-age=31536000`;
-    } else {
-      document.body.classList.add("is-coming-soon");
+      window.location.reload();
+      return;
     }
+    document.body.classList.add("is-coming-soon");
     return () => document.body.classList.remove("is-coming-soon");
-  }, []);
+  }, [locked]);
 
   function handleLogoClick() {
     if (waitlistOnly()) return;
@@ -119,25 +144,16 @@ export default function ComingSoonGate({ children }: { children: React.ReactNode
     if (clickCount.current >= CLICKS_NEEDED) {
       localStorage.setItem(SECRET_KEY, "1");
       document.cookie = `${SECRET_KEY}=1; path=/; max-age=31536000`;
-      // Le site complet s'affiche sans rechargement : on réaffiche tout de suite la bannière,
-      // la navigation et le bandeau cookies (masqués tant que la page « Coming soon » était active).
-      document.body.classList.remove("is-coming-soon");
-      window.dispatchEvent(new Event("attax-unlocked"));
-      setUnlocked(true);
+      window.location.reload();
     }
   }
 
-  /* Waiting for hydration */
-  // Tant que l'état n'est pas lu : un écran vide de la hauteur de la fenêtre (avant : rien → le pied de page et la
-  // bannière s'affichaient en haut puis sautaient sous le contenu, gros décalage au chargement).
-  if (unlocked === null) return <div style={{ minHeight: "100vh" }} />;
-
   /* Full site */
-  if (unlocked) return <>{children}</>;
+  if (!locked) return <>{children}</>;
 
   /* Coming soon */
   return (
-    <div style={{ position: "relative", height: "100vh", overflow: "hidden", backgroundColor: "#070707", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+    <div style={{ position: "relative", minHeight: "100vh", overflow: "hidden", backgroundColor: "#070707", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "4rem 0" }}>
 
       {/* Boxing video */}
       <video autoPlay muted loop playsInline preload="auto" style={{
@@ -176,8 +192,8 @@ export default function ComingSoonGate({ children }: { children: React.ReactNode
           </svg>
         </button>
 
-        {/* Tagline small */}
-        <p style={{
+        {/* Tagline small = le titre de la page pour Google (« Attax » lu par les lecteurs d'écran et les moteurs). */}
+        <h1 style={{
           fontSize: "clamp(0.6875rem, 1.5vw, 0.8125rem)",
           fontWeight: 700,
           letterSpacing: "0.2em",
@@ -186,11 +202,11 @@ export default function ComingSoonGate({ children }: { children: React.ReactNode
           margin: 0,
           fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif",
         }}>
-          Sport is now a game
-        </p>
+          <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>Attax : </span>{c.tagline}
+        </h1>
 
         {/* Main big */}
-        <h1 style={{
+        <p style={{
           fontSize: "clamp(3rem, 7vw, 6rem)",
           fontWeight: 800,
           color: "#ffffff",
@@ -199,18 +215,26 @@ export default function ComingSoonGate({ children }: { children: React.ReactNode
           margin: 0,
           fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif",
         }}>
-          Coming<br />Soon
-        </h1>
+          {c.soon.map((w, i) => <span key={i}>{i > 0 && <br />}{w}</span>)}
+        </p>
+
+        {/* Le texte, mystérieux */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", maxWidth: 520 }}>
+          {c.lines.map((l) => (
+            <p key={l} style={{ margin: 0, fontSize: "clamp(0.9375rem, 2vw, 1.0625rem)", lineHeight: 1.5, fontWeight: 500, color: "rgba(255,255,255,0.72)", fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif" }}>{l}</p>
+          ))}
+        </div>
 
         {/* Waitlist form */}
-        <WaitlistForm />
+        <WaitlistForm lang={lang} />
+        <p style={{ margin: "-1rem 0 0", fontSize: "0.8125rem", fontWeight: 600, color: "rgba(255,255,255,0.45)", fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif" }}>{c.free}</p>
 
         {/* Liens légaux : la politique « données de santé » doit être accessible depuis l'accueil. */}
         <p style={{ marginTop: "2.5rem", fontSize: "0.75rem", color: "rgba(255,255,255,0.45)", fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif", display: "flex", gap: "1.25rem", justifyContent: "center", flexWrap: "wrap" }}>
-          <a href="/privacy" style={{ color: "inherit", textDecoration: "underline" }}>Privacy Policy</a>
-          <a href="/health-data-privacy" style={{ color: "inherit", textDecoration: "underline" }}>Consumer Health Data Privacy Policy</a>
-          <a href="/terms" style={{ color: "inherit", textDecoration: "underline" }}>Terms</a>
-          <a href="/legal" style={{ color: "inherit", textDecoration: "underline" }}>Legal Notice</a>
+          {["/privacy", "/health-data-privacy", "/terms", "/legal"].map((h, i) => (
+            <a key={h} href={(lang === "fr" ? "/fr" : "") + h} style={{ color: "inherit", textDecoration: "underline" }}>{c.legal[i]}</a>
+          ))}
+          <span><Link href="/" hrefLang="en" style={{ color: "inherit", fontWeight: lang === "en" ? 800 : 400 }}>EN</Link> · <Link href="/fr" hrefLang="fr" style={{ color: "inherit", fontWeight: lang === "fr" ? 800 : 400 }}>FR</Link></span>
         </p>
         <p style={{ marginTop: "0.75rem", fontSize: "0.6875rem", color: "rgba(255,255,255,0.35)", fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif", textAlign: "center" }}>
           © 2027 ATTAX SAS · 61 rue de Lyon, 75012 Paris · RCS Paris 107 084 337
