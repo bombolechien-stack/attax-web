@@ -2,4 +2,4 @@
 import { gearRedirect } from "@/lib/gear";
 
 export const dynamic = "force-dynamic";
-export function GET() { return gearRedirect("nothingwatch"); }
+export function GET(req: Request) { return gearRedirect("nothingwatch", req); }
