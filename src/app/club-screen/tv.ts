@@ -96,13 +96,15 @@ const T = {
     join: "REJOINS LE CLUB", url: "attax.app · code du club", fs: "Plein écran", rank: "Classement", duels: "Les duels d\'hier",
     pt: "point", pts: "points", beat: "bat", and: " et ", goal: "Objectif du mois, tous ensemble", unit: "pts d\'activité",
     dayK: "Chaque jour", day: "Un rival du club. Le plus de pts d\'activité gagne le duel.",
-    empty: (c) => "Le classement se remplit dès les premiers duels.<br>Rejoins le club avec le code <b>" + c + "</b>.", none: "Aucun club avec ce code." },
+    empty: (c) => "Le classement se remplit dès les premiers duels.<br>Rejoins le club avec le code <b>" + c + "</b>.", none: "Club introuvable. Vérifie le code du club dans l'adresse de la page.",
+    down: "Classement indisponible pour le moment. Nouvel essai dans une minute.", many: "Trop d'essais depuis cet écran. Nouvel essai dans quelques minutes." },
   en: { loc: "en-GB", months: ["January","February","March","April","May","June","July","August","September","October","November","December"],
     sub: (m, n) => m + " ranking · " + n + " members", legend: "Points: 1 per daily duel won, 2 in a three-way duel",
     join: "JOIN THE CLUB", url: "attax.app · club code", fs: "Full screen", rank: "Ranking", duels: "Yesterday\'s duels",
     pt: "point", pts: "points", beat: "beat", and: " and ", goal: "This month\'s goal, all together", unit: "activity pts",
     dayK: "Every day", day: "A rival from the club. The most activity pts wins the duel.",
-    empty: (c) => "The ranking fills up with the first duels.<br>Join the club with the code <b>" + c + "</b>.", none: "No club with this code." },
+    empty: (c) => "The ranking fills up with the first duels.<br>Join the club with the code <b>" + c + "</b>.", none: "Club not found. Check the club code in the page address.",
+    down: "Ranking unavailable right now. Trying again in a minute.", many: "Too many attempts from this screen. Trying again in a few minutes." },
 }[L];
 document.getElementById("joinLbl").textContent = T.join; document.getElementById("joinUrl").textContent = T.url;
 document.getElementById("fs").setAttribute("aria-label", T.fs);
@@ -207,12 +209,29 @@ function rotatePanel() {
 }
 
 // ── Données ──
+// 07/12 : une panne passagère (réseau, serveur, trop d'essais) GARDE les dernières données affichées et réessaie plus tôt ;
+// seul un club introuvable (code faux, club supprimé) efface l'écran pour le dire.
+let retryT = 0, started = false;
+function showMsg(m) {
+  D = null;
+  document.getElementById("head").innerHTML = ""; document.getElementById("p0").innerHTML = ""; document.getElementById("p1").innerHTML = "";
+  document.getElementById("list").innerHTML = '<div class="empty">' + esc(m) + '</div>';
+}
 async function load() {
-  try { const r = await fetch("/club-screen/data?code=" + encodeURIComponent(CODE), { cache: "no-store" }); const j = await r.json(); if (!j.error) { D = j; renderHead(); renderList(); return; } } catch (e) {}
-  if (!D) document.getElementById("list").innerHTML = '<div class="empty">' + esc(T.none) + '</div>';
+  clearTimeout(retryT);
+  let kind = "down";
+  try {
+    const r = await fetch("/club-screen/data?code=" + encodeURIComponent(CODE), { cache: "no-store" });
+    const j = await r.json().catch(() => null);
+    if (r.ok && j && !j.error) { D = j; renderHead(); renderList(); if (!started) { started = true; rotatePanel(); } return; }
+    kind = (r.status === 404 || (j && j.error === "not_found")) ? "none" : (r.status === 429 || (j && j.error === "too_many_attempts")) ? "many" : "down";
+  } catch (e) {}
+  if (kind === "none") { started = false; showMsg(T.none); return; }
+  if (!D) showMsg(kind === "many" ? T.many : T.down);
+  retryT = setTimeout(load, kind === "many" ? 10 * 60 * 1000 : 60 * 1000);
 }
 setInterval(() => { const d = new Date(); document.getElementById("clock").textContent = d.toLocaleTimeString(T.loc, { hour: "2-digit", minute: "2-digit" }); }, 1000);
-load().then(() => { if (D) rotatePanel(); });
+load();
 setInterval(load, 5 * 60 * 1000);
 setInterval(() => { if (D) { page++; renderList(); } }, 12000);
 setInterval(() => { if (D) rotatePanel(); }, 10000);

@@ -4,6 +4,7 @@
 // ?code=DEMO : donnees d'exemple, pour tester sans club.
 import { NextRequest } from "next/server";
 import { tvHtml } from "./tv";
+import { relayHeaders } from "./relay";
 
 const SOURCE = "https://huxwznrgxnarxmuaugse.supabase.co/functions/v1/club_screen";
 const HEAD = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=120", "X-Robots-Tag": "noindex" };
@@ -13,7 +14,8 @@ export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get("static") !== "1") return new Response(tvHtml(code), { status: 200, headers: HEAD });
   let status = 502, body = "<!doctype html><meta charset=\"utf-8\"><title>Attax</title><p style=\"font-family:system-ui;padding:40px\">Le classement n'est pas disponible pour le moment.</p>";
   try {
-    const r = await fetch(`${SOURCE}?code=${code}`, { cache: "no-store" });
+    // 07/12 : l'adresse du visiteur et le secret partagé (limite d'essais par télé, voir data/route.ts).
+    const r = await fetch(`${SOURCE}?code=${code}`, { cache: "no-store", headers: relayHeaders(req) });
     status = r.status;
     body = await r.text();
   } catch {}
