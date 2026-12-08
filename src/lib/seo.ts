@@ -16,7 +16,7 @@ export async function reqLang(): Promise<Lang> {
 
 /** Titres (≤ 60 caractères) et descriptions (≤ 160) en français, par adresse. */
 const FR: Record<string, { title: string; description: string }> = {
-  "/": { title: "Attax : le sport devient un jeu.", description: "Attax transforme tes vraies séances en duels quotidiens : ligues de 8, matchs en 7 rounds, 12 cartes et le Soir de combat à 21h30. Gratuit sur iPhone et Android." },
+  "/": { title: "Attax : Le sport devient un jeu.", description: "Attax transforme tes vraies séances en duels quotidiens : ligues de 8, matchs en 7 rounds, 12 cartes et le Soir de combat à 21h30. Gratuit sur iPhone et Android." },
   "/clubs": { title: "Attax Clubs : faites bouger votre communauté", description: "Créez gratuitement le club Attax de votre salle, club de sport, groupe, communauté ou entreprise. Un rival par jour, un champion par mois." },
   "/discover": { title: "Découvrir Attax : le jeu de fitness compétitif", description: "Un duel chaque jour contre un joueur de ta ligue, des cartes à jouer et un verdict à 21h30. Attax donne un enjeu à chacune de tes séances." },
   "/adventure": { title: "L'Aventure : l'histoire d'Attax", description: "Pourquoi nous avons créé Attax : un jeu de fitness bâti sur l'effort réel et la compétition, pour que le sport soit plus qu'un suivi de chiffres." },

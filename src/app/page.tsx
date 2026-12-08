@@ -28,7 +28,7 @@ const EN_META: Metadata = {
 // Site fermé (page d'attente) : titre et description MYSTÉRIEUX (rien sur les duels, cartes, rounds ou 21h30).
 const LOCKED_META = {
   en: { title: "Attax: Sport is now a game", description: "Every workout counts. Every step counts. A rival is waiting. Your watch counts your workouts, Attax turns them into a competition. Coming soon." },
-  fr: { title: "Attax : le sport devient un jeu", description: "Chaque séance compte. Chaque pas compte. Un rival t'attend. Ta montre compte tes séances, Attax en fait une compétition. Bientôt." },
+  fr: { title: "Attax : Le sport devient un jeu", description: "Chaque séance compte. Chaque pas compte. Un rival t'attend. Ta montre compte tes séances, Attax en fait une compétition. Bientôt." },
 };
 export async function generateMetadata(): Promise<Metadata> {
   if (!(await siteLocked())) return localMeta("/", EN_META);
