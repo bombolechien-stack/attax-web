@@ -42,7 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const lockedSchemaFor = (lang: "en" | "fr") => [
   { "@context": "https://schema.org", "@type": "Organization", name: "Attax", legalName: "ATTAX SAS", url: "https://attax.app",
     logo: "https://attax.app/images/android-chrome-512x512.png", sameAs: ["https://instagram.com/playattax", "https://tiktok.com/@playattax"] },
-  { "@context": "https://schema.org", "@type": "WebSite", name: "Attax", url: "https://attax.app", inLanguage: lang },
+  { "@context": "https://schema.org", "@type": "WebSite", name: "Attax", alternateName: ["Attax App", "attax.app"], url: "https://attax.app/", inLanguage: lang },
   { "@context": "https://schema.org", "@type": "MobileApplication", name: "Attax", operatingSystem: "iOS, Android", applicationCategory: "SportsApplication",
     offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" }, description: LOCKED_META[lang].description, url: "https://attax.app",
     publisher: { "@type": "Organization", name: "ATTAX SAS" } },
